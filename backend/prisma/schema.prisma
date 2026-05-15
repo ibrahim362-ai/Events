@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model EventOwner {
+  id          Int       @id @default(autoincrement())
+  fullName    String
+  email       String    @unique
+  phone       String
+  password    String
+  username    String    @unique
+  isVerified  Boolean   @default(false)
+  otp         String?
+  otpExpiry   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  events      Event[]
+  purchases   Purchase[]
+  orders      Order[]
+}
+
+model Event {
+  id          Int       @id @default(autoincrement())
+  title       String
+  description String
+  category    String
+  location    String
+  startDate   DateTime
+  endDate     DateTime
+  image       String?
+  status      String    @default("active") // active, cancelled, completed
+  ownerId     Int
+  owner       EventOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tickets     Ticket[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Ticket {
+  id          Int       @id @default(autoincrement())
+  eventId     Int
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  price       Float
+  quantity    Int
+  sold        Int       @default(0)
+  type        String    // general, vip, early-bird, etc.
+  saleDeadline DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  purchases   Purchase[]
+}
+
+model Purchase {
+  id          Int       @id @default(autoincrement())
+  ticketId    Int
+  ticket      Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  buyerId     Int
+  buyer       EventOwner @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  quantity    Int
+  totalPrice  Float
+  status      String    @default("confirmed") // confirmed, cancelled, refunded
+  purchaseDate DateTime @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  orderId     Int?
+  order       Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  ticketRecords TicketRecord[]
+}
+
+model Order {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        EventOwner @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalAmount Float
+  status      String    @default("PENDING") // PENDING, COMPLETED, FAILED, CANCELLED
+  purchases   Purchase[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model TicketRecord {
+  id          Int       @id @default(autoincrement())
+  purchaseId  Int
+  purchase    Purchase  @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  ticketUuid  String    @unique // Hashed UUID for security
+  qrCodeData  String    // QR code data URL
+  isUsed      Boolean   @default(false)
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
